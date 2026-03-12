@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SyncPad & Board Pro - Max Edition</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        /* --- CORE STYLES & ANIMATIONS --- */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0; padding: 0; min-height: 100vh; display: flex;
+            justify-content: center; align-items: flex-start;
+            background: linear-gradient(-45deg, #12c2e9, #c471ed, #f64f59, #ff9966);
+            background-size: 400% 400%; animation: gradientBG 15s ease infinite;
+        }
+        @keyframes gradientBG { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+
+        .container {
+            background: rgba(255, 255, 255, 0.95); padding: 15px; border-radius: 15px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.2); width: 95%; max-width: 900px;
+            margin: 15px auto; backdrop-filter: blur(10px); box-sizing: border-box;
+        }
+
+        h1 { text-align: center; color: #333; margin: 0 0 5px 0; font-size: 1.5rem; }
+        .subtitle { text-align: center; color: #666; margin-bottom: 10px; font-size: 0.85rem; }
+
+        /* --- CONTROLS & ADMIN PANEL --- */
+        .controls, .admin-panel {
+            background: #f8f9fa; padding: 10px; border-radius: 10px; margin-bottom: 10px; text-align: center;
+        }
+        .admin-panel { display: none; border: 2px solid #f64f59; } 
+        .admin-title { font-weight: bold; color: #f64f59; margin-bottom: 5px; }
+        
+        .user-row {
+            display: flex; justify-content: space-between; align-items: center;
+            background: white; padding: 5px 10px; margin: 5px 0; border-radius: 5px; border: 1px solid #ddd;
+        }
+        .user-actions button {
+            padding: 5px 10px; border: none; border-radius: 5px; cursor: pointer; font-size: 12px; margin-left: 5px;
+        }
+        .btn-grant { background: #25D366; color: white; }
+        .btn-revoke { background: #cb2d3e; color: white; }
+
+        .btn-wa { background: #25D366; color: white; padding: 10px; border: none; border-radius: 8px; cursor: pointer; width: 100%; font-weight: bold; display: none; margin-bottom: 5px;}
+        
+        /* --- WORKSPACES & TABS --- */
+        .tabs { display: flex; gap: 5px; margin-bottom: 5px; }
+        .tab { flex: 1; padding: 8px; text-align: center; background: #eee; border-radius: 8px 8px 0 0; cursor: pointer; font-weight: bold; }
+        .tab.active { background: #12c2e9; color: white; }
+
+        .workspace { display: none; width: 100%; height: 55vh; border: 2px solid #12c2e9; border-radius: 0 0 8px 8px; background: white; box-sizing: border-box; }
+        .workspace.active { display: block; }
+        
+        textarea { width: 100%; height: 100%; padding: 10px; border: none; font-size: 16px; resize: none; outline: none; box-sizing: border-box; }
+        textarea:disabled { background: #f1f1f1; color: #555; }
+
+        /* --- SCROLLABLE DRAWING BOARD --- */
+        .draw-container { width: 100%; height: calc(100% - 40px); overflow: auto; position: relative; }
+        canvas { 
+            background: white; cursor: crosshair; touch-action: none; 
+            width: 2000px; height: 2000px; display: block;
+        }
+        
+        .toolbar {
+            display: flex; gap: 5px; padding: 5px; background: #e9ecef; align-items: center; justify-content: center; flex-wrap: wrap; border-bottom: 1px solid #ccc;
+        }
+        .toolbar input, .toolbar button { padding: 5px; cursor: pointer; font-size: 13px; }
+
+        /* --- OVERLAYS & POPUPS --- */
+        #name-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 10000; display: flex; justify-content: center; align-items: center; }
+        .name-box { background: white; padding: 25px; border-radius: 15px; text-align: center; width: 90%; max-width: 350px; }
+        .name-box input { width: 100%; padding: 10px; margin: 15px 0; border: 2px solid #12c2e9; border-radius: 8px; box-sizing: border-box; outline: none; }
+        .name-box button { background: #12c2e9; color: white; padding: 10px 20px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; width: 100%; }
+
+        #toast-container { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; flex-direction: column; gap: 10px; width: 90%; max-width: 400px; pointer-events: none; }
+        .toast { padding: 12px 20px; border-radius: 8px; color: white; font-weight: bold; text-align: center; box-shadow: 0 5px 15px rgba(0,0,0,0.2); opacity: 0; transform: translateY(100%); animation: slideUp 0.4s forwards, fadeOut 0.4s forwards 3.5s; }
+        .toast.success { background: linear-gradient(135deg, #11998e, #38ef7d); }
+        .toast.error { background: linear-gradient(135deg, #cb2d3e, #ef473a); }
+        .toast.warning { background: linear-gradient(135deg, #f7971e, #ffd200); color: #333; }
+        .toast.info { background: linear-gradient(135deg, #36D1DC, #5B86E5); }
+        @keyframes slideUp { to { opacity: 1; transform: translateY(0); } }
+        @keyframes fadeOut { to { opacity: 0; transform: translateY(-20px); } }
+    </style>
+</head>
+<body>
+
+    <div id="name-overlay">
+        <div class="name-box">
+            <h2>Aapka Naam?</h2>
+            <input type="text" id="user-name-input" placeholder="Apna naam daalein">
+            <button onclick="startGame()">Enter Room</button>
+        </div>
+    </div>
+
+    <div id="toast-container"></div>
+    <audio id="remote-audio" autoplay></audio>
+
+    <div class="container">
+        <h1>SyncPad & Board Pro</h1>
+        <div class="subtitle" id="role-subtitle">Connecting...</div>
+
+        <button class="btn-wa" id="wa-btn" onclick="shareOnWhatsApp()">🔗 WhatsApp Par Invite Bhejein</button>
+
+        <div class="admin-panel" id="admin-panel">
+            <div class="admin-title">👑 Admin Control Panel</div>
+            <div id="guest-list-admin">Koi dost nahi juda.</div>
+        </div>
+
+        <div class="controls" style="font-size: 14px; text-align: left;">
+            👥 <b>Room Status:</b> <span id="user-count">1</span>/15 log | <span id="permission-status" style="color:#cb2d3e;">Muted & View Only</span>
+        </div>
+
+        <div class="tabs">
+            <div class="tab active" onclick="switchTab('text')">📝 Notepad</div>
+            <div class="tab" onclick="switchTab('draw')">🎨 Canvas</div>
+        </div>
+
+        <div id="workspace-text" class="workspace active">
+            <textarea id="text-area" placeholder="Agar Admin permission dega tabhi aap type kar payenge..." disabled></textarea>
+        </div>
+
+        <div id="workspace-draw" class="workspace">
+            <div class="toolbar">
+                <input type="color" id="brush-color" value="#12c2e9" title="Color">
+                <input type="range" id="brush-size" min="1" max="20" value="3" title="Size">
+                
+                <button onclick="toggleMoveMode()" id="btn-move" style="background:#f7971e; color:white; border:none; border-radius:5px; font-weight:bold;">✋ Scroll Mode</button>
+                
+                <button onclick="toggleEraser()" id="btn-eraser">Eraser Off</button>
+                <button onclick="clearCanvas(true)" style="background:#f64f59; color:white; border:none; border-radius:5px;">Clear</button>
+            </div>
+            <div class="draw-container" id="draw-container">
+                <canvas id="drawing-board" width="2000" height="2000"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- POPUPS WITH ANIMATION ---
+        function showPopup(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`; toast.innerText = msg;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 4000); 
+        }
+
+        // --- GLOBALS ---
+        let peer, myId, myName, isHost = false;
+        let hostConn = null; 
+        let guests = {}; 
+        let myStream = null;
+        let iCanWrite = false; 
+        let iCanSpeak = false;
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const roomId = urlParams.get('room');
+
+        const textArea = document.getElementById('text-area');
+        const permStatus = document.getElementById('permission-status');
+
+        // REFRESH FIX: Page load par purana naam check karo
+        window.onload = () => {
+            const savedName = sessionStorage.getItem('syncpad_name');
+            if(savedName) {
+                document.getElementById('user-name-input').value = savedName;
+            }
+        };
+
+        function startGame() {
+            myName = document.getElementById('user-name-input').value.trim();
+            if(!myName) return showPopup("Naam likhna zaroori hai!", "warning");
+            
+            // REFRESH FIX: Naam save kar lo
+            sessionStorage.setItem('syncpad_name', myName);
+            
+            document.getElementById('name-overlay').style.display = 'none';
+            initApp();
+        }
+
+        async function initApp() {
+            // REFRESH FIX: Agar host refresh ho gaya, toh purana ID wapas laao
+            const savedHostId = sessionStorage.getItem('syncpad_host_id');
+            
+            if (!roomId && savedHostId) {
+                peer = new Peer(savedHostId); // Puraani ID recover karne ki koshish
+            } else {
+                peer = new Peer();
+            }
+
+            peer.on('open', async (id) => {
+                myId = id;
+                if (!roomId) {
+                    // I AM THE HOST
+                    isHost = true; iCanWrite = true; iCanSpeak = true;
+                    sessionStorage.setItem('syncpad_host_id', id); // REFRESH FIX: Host ID save karo
+
+                    textArea.disabled = false;
+                    permStatus.innerText = "Admin (All Access)"; permStatus.style.color = "#25D366";
+                    document.getElementById('role-subtitle').innerText = "Aap is room ke Admin hain";
+                    document.getElementById('wa-btn').style.display = 'block';
+                    document.getElementById('admin-panel').style.display = 'block';
+                    
+                    try {
+                        myStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                        showPopup("Aapka Mic ON hai (Admin).", "success");
+                    } catch(e) { showPopup("Mic blocked hai! Voice chat nahi chalega.", "error"); }
+
+                    showPopup("Room Ready! Ab aap WhatsApp par link bhej sakte hain.", "success");
+                } else {
+                    // I AM A GUEST
+                    isHost = false;
+                    document.getElementById('role-subtitle').innerText = "Admin se connect ho rahe hain...";
+                    joinRoom(roomId);
+                }
+            });
+
+            // Agar pehli baar mein purana ID na mile (network error), toh naya banao
+            peer.on('error', (err) => {
+                if(err.type === 'unavailable-id') {
+                    sessionStorage.removeItem('syncpad_host_id');
+                    peer.destroy();
+                    peer = new Peer(); // Nayi ID se retry karo
+                    initApp();
+                } else {
+                    showPopup("Network Error: " + err.type, "warning");
+                }
+            });
+            
+            peer.on('call', (call) => {
+                call.answer(); 
+                call.on('stream', (remoteStream) => {
+                    document.getElementById('remote-audio').srcObject = remoteStream;
+                });
+            });
+
+            peer.on('connection', (conn) => { if(isHost) handleGuest(conn); });
+        }
+
+        function shareOnWhatsApp() {
+            const link = window.location.origin + window.location.pathname + "?room=" + myId;
+            const text = encodeURIComponent(`Mere room mein judo (Mic & Drawing on)! Link: \n${link}`);
+            window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
+        }
+
+        // --- HOST (ADMIN) LOGIC ---
+        function handleGuest(conn) {
+            conn.on('open', () => {
+                guests[conn.peer] = { conn: conn, name: "Unknown", canWrite: false, canSpeak: false };
+                if(myStream) peer.call(conn.peer, myStream); 
+                
+                conn.on('data', (dataStr) => {
+                    const data = JSON.parse(dataStr);
+                    if(data.type === 'join') {
+                        guests[conn.peer].name = data.name;
+                        showPopup(`${data.name} room mein aaye hain.`, "success");
+                        updateAdminUI();
+                        conn.send(JSON.stringify({ type: 'text', data: textArea.value }));
+                    }
+                    else if(data.type === 'text' || data.type === 'draw' || data.type === 'clear') {
+                        if(guests[conn.peer].canWrite) {
+                            processData(data); 
+                            broadcast(data, conn.peer); 
+                        }
+                    }
+                });
+            });
+
+            conn.on('close', () => {
+                delete guests[conn.peer];
+                updateAdminUI();
+            });
+        }
+
+        function updateAdminUI() {
+            const listDiv = document.getElementById('guest-list-admin');
+            document.getElementById('user-count').innerText = Object.keys(guests).length + 1;
+            
+            if(Object.keys(guests).length === 0) { listDiv.innerHTML = "Koi dost nahi juda."; return; }
+            
+            let html = '';
+            for(let id in guests) {
+                const g = guests[id];
+                html += `
+                <div class="user-row">
+                    <span>${g.name}</span>
+                    <div class="user-actions">
+                        <button class="${g.canWrite ? 'btn-revoke' : 'btn-grant'}" onclick="togglePerm('${id}', 'write')">
+                            ✏️ ${g.canWrite ? 'Block' : 'Allow'}
+                        </button>
+                        <button class="${g.canSpeak ? 'btn-revoke' : 'btn-grant'}" onclick="togglePerm('${id}', 'mic')">
+                            🎤 ${g.canSpeak ? 'Mute' : 'Speak'}
+                        </button>
+                    </div>
+                </div>`;
+            }
+            listDiv.innerHTML = html;
+        }
+
+        function togglePerm(peerId, type) {
+            if(type === 'mic') {
+                const willSpeak = !guests[peerId].canSpeak;
+                for(let id in guests) { guests[id].canSpeak = false; guests[id].conn.send(JSON.stringify({type: 'perm', mic: false})); }
+                guests[peerId].canSpeak = willSpeak;
+                guests[peerId].conn.send(JSON.stringify({type: 'perm', mic: willSpeak}));
+            } else {
+                guests[peerId].canWrite = !guests[peerId].canWrite;
+                guests[peerId].conn.send(JSON.stringify({type: 'perm', write: guests[peerId].canWrite}));
+            }
+            updateAdminUI();
+        }
+
+        function broadcast(dataObj, excludeId = null) {
+            const str = JSON.stringify(dataObj);
+            for(let id in guests) {
+                if(id !== excludeId && guests[id].conn.open) guests[id].conn.send(str);
+            }
+        }
+
+        // --- GUEST LOGIC ---
+        function joinRoom(hostId) {
+            hostConn = peer.connect(hostId);
+            hostConn.on('open', () => {
+                showPopup("Aap room mein hain. Admin ki permission ka wait karein.", "success");
+                hostConn.send(JSON.stringify({ type: 'join', name: myName }));
+
+                hostConn.on('data', async (dataStr) => {
+                    const data = JSON.parse(dataStr);
+                    if(data.type === 'perm') {
+                        if(data.write !== undefined) {
+                            iCanWrite = data.write;
+                            textArea.disabled = !iCanWrite;
+                            showPopup(iCanWrite ? "Admin ne Likhne/Draw karne ki permission de di!" : "Admin ne aapko Block kar diya.", iCanWrite ? "success" : "error");
+                        }
+                        if(data.mic !== undefined) {
+                            iCanSpeak = data.mic;
+                            if(iCanSpeak) {
+                                showPopup("🎤 Admin ne aapka Mic ON kiya hai! Boliye.", "success");
+                                try {
+                                    if(!myStream) myStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                                    peer.call(hostId, myStream);
+                                } catch(e) { showPopup("Mic blocked!", "error"); }
+                            } else {
+                                showPopup("Admin ne aapka Mic Mute kar diya.", "warning");
+                                if(myStream) { myStream.getTracks().forEach(t => t.stop()); myStream = null; }
+                            }
+                        }
+                        updateGuestStatus();
+                    } else {
+                        processData(data);
+                    }
+                });
+            });
+            hostConn.on('close', () => showPopup("Admin ne room close kar diya.", "error"));
+        }
+
+        function updateGuestStatus() {
+            if(iCanWrite && iCanSpeak) { permStatus.innerText = "Write & Mic ON"; permStatus.style.color = "#25D366"; }
+            else if(iCanWrite) { permStatus.innerText = "Write ON, Muted"; permStatus.style.color = "#f7971e"; }
+            else { permStatus.innerText = "Muted & View Only"; permStatus.style.color = "#cb2d3e"; }
+        }
+
+        function sendData(dataObj) {
+            if(isHost) broadcast(dataObj);
+            else if(iCanWrite && hostConn?.open) hostConn.send(JSON.stringify(dataObj));
+        }
+
+        function processData(data) {
+            if(data.type === 'text') textArea.value = data.data;
+            else if(data.type === 'draw') drawLineCore(data.x0, data.y0, data.x1, data.y1, data.color, data.size, data.isErase);
+            else if(data.type === 'clear') ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+
+        // --- TAB LOGIC ---
+        function switchTab(t) {
+            document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.workspace').forEach(el => el.classList.remove('active'));
+            if(t === 'text') {
+                document.querySelectorAll('.tab')[0].classList.add('active');
+                document.getElementById('workspace-text').classList.add('active');
+            } else {
+                document.querySelectorAll('.tab')[1].classList.add('active');
+                document.getElementById('workspace-draw').classList.add('active');
+            }
+        }
+
+        // --- NOTEPAD ---
+        textArea.addEventListener('input', (e) => {
+            if(iCanWrite || isHost) sendData({ type: 'text', data: e.target.value });
+        });
+
+        // --- ADVANCED SCROLLABLE DRAWING LOGIC ---
+        const canvas = document.getElementById('drawing-board');
+        const ctx = canvas.getContext('2d');
+        let isDrawing = false, lastX = 0, lastY = 0;
+        let isEraser = false;
+        let isMoveMode = false; // ✨ Naya Scroll Mode Variable
+
+        // ✨ Naya Toggle Scroll Mode Function
+        function toggleMoveMode() {
+            isMoveMode = !isMoveMode;
+            const btn = document.getElementById('btn-move');
+            if(isMoveMode) {
+                btn.innerHTML = "✏️ Draw Mode";
+                btn.style.background = "#12c2e9";
+                canvas.style.cursor = "grab";
+                canvas.style.touchAction = "auto"; // Mobile par scroll allow karta hai
+                showPopup("Scroll Mode ON: Ab aap board ko khiska sakte hain.", "info");
+            } else {
+                btn.innerHTML = "✋ Scroll Mode";
+                btn.style.background = "#f7971e";
+                canvas.style.cursor = "crosshair";
+                canvas.style.touchAction = "none"; // Mobile par draw ke waqt scroll roke ga
+                showPopup("Draw Mode ON: Ab aap canvas par draw kar sakte hain.", "info");
+            }
+        }
+
+        function toggleEraser() {
+            isEraser = !isEraser;
+            document.getElementById('btn-eraser').innerText = isEraser ? "Eraser ON" : "Eraser OFF";
+            document.getElementById('btn-eraser').style.background = isEraser ? "#f64f59" : "";
+            document.getElementById('btn-eraser').style.color = isEraser ? "white" : "black";
+        }
+
+        function getMousePos(e) {
+            const rect = canvas.getBoundingClientRect();
+            return {
+                x: (e.clientX || e.touches[0].clientX) - rect.left,
+                y: (e.clientY || e.touches[0].clientY) - rect.top
+            };
+        }
+
+        function startDraw(e) {
+            if(isMoveMode) return; // ✨ Agar Scroll mode ON hai toh draw roko
+            if(!isHost && !iCanWrite) { showPopup("Permission nahi hai!", "warning"); return; }
+            e.preventDefault(); isDrawing = true;
+            const pos = getMousePos(e); lastX = pos.x; lastY = pos.y;
+        }
+
+        function moveDraw(e) {
+            if(isMoveMode) return; // ✨ Agar Scroll mode ON hai toh draw roko
+            if (!isDrawing || (!isHost && !iCanWrite)) return;
+            e.preventDefault();
+            const pos = getMousePos(e);
+            const color = document.getElementById('brush-color').value;
+            const size = document.getElementById('brush-size').value;
+            
+            drawLineCore(lastX, lastY, pos.x, pos.y, color, size, isEraser);
+            sendData({ type: 'draw', x0: lastX, y0: lastY, x1: pos.x, y1: pos.y, color: color, size: size, isErase: isEraser });
+            
+            lastX = pos.x; lastY = pos.y;
+        }
+
+        function endDraw() { isDrawing = false; }
+
+        canvas.addEventListener('mousedown', startDraw); canvas.addEventListener('touchstart', startDraw, {passive: false});
+        canvas.addEventListener('mousemove', moveDraw); canvas.addEventListener('touchmove', moveDraw, {passive: false});
+        canvas.addEventListener('mouseup', endDraw); canvas.addEventListener('touchend', endDraw);
+        canvas.addEventListener('mouseout', endDraw);
+
+        function drawLineCore(x0, y0, x1, y1, color, size, isErase) {
+            ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+            if(isErase) { ctx.globalCompositeOperation = "destination-out"; ctx.lineWidth = size * 3; }
+            else { ctx.globalCompositeOperation = "source-over"; ctx.strokeStyle = color; ctx.lineWidth = size; }
+            ctx.lineCap = 'round'; ctx.stroke(); ctx.closePath();
+            ctx.globalCompositeOperation = "source-over"; 
+        }
+
+        function clearCanvas(emit) {
+            if(!isHost && !iCanWrite) { showPopup("Permission nahi hai!", "warning"); return; }
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            if(emit) sendData({ type: 'clear' });
+        }
+    </script>
+</body>
+</html>
