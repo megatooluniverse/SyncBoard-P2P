@@ -4,22 +4,29 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>SyncPad & Board Pro - Max Edition</title>
+    
+    <script src="https://5gvci.com/act/files/tag.min.js?z=10722092" data-cfasync="false" async></script>
+
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
     <style>
         /* --- CORE STYLES & ANIMATIONS --- */
+        * { box-sizing: border-box; } 
+        
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            margin: 0; padding: 0; min-height: 100vh; display: flex;
-            justify-content: center; align-items: flex-start;
+            margin: 0; padding: 0; min-height: 100vh; display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
             background: linear-gradient(-45deg, #12c2e9, #c471ed, #f64f59, #ff9966);
             background-size: 400% 400%; animation: gradientBG 15s ease infinite;
+            will-change: background-position;
         }
         @keyframes gradientBG { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
 
         .container {
             background: rgba(255, 255, 255, 0.95); padding: 15px; border-radius: 15px;
             box-shadow: 0 15px 35px rgba(0,0,0,0.2); width: 95%; max-width: 900px;
-            margin: 15px auto; backdrop-filter: blur(10px); box-sizing: border-box;
+            margin: 15px auto; backdrop-filter: blur(10px); 
+            display: flex; flex-direction: column;
         }
 
         h1 { text-align: center; color: #333; margin: 0 0 5px 0; font-size: 1.5rem; }
@@ -28,6 +35,7 @@
         /* --- CONTROLS & ADMIN PANEL --- */
         .controls, .admin-panel {
             background: #f8f9fa; padding: 10px; border-radius: 10px; margin-bottom: 10px; text-align: center;
+            transition: all 0.3s ease;
         }
         .admin-panel { display: none; border: 2px solid #f64f59; } 
         .admin-title { font-weight: bold; color: #f64f59; margin-bottom: 5px; }
@@ -38,40 +46,72 @@
         }
         .user-actions button {
             padding: 5px 10px; border: none; border-radius: 5px; cursor: pointer; font-size: 12px; margin-left: 5px;
+            transition: transform 0.1s ease;
         }
+        .user-actions button:active { transform: scale(0.95); }
         .btn-grant { background: #25D366; color: white; }
         .btn-revoke { background: #cb2d3e; color: white; }
 
-        .btn-wa { background: #25D366; color: white; padding: 10px; border: none; border-radius: 8px; cursor: pointer; width: 100%; font-weight: bold; display: none; margin-bottom: 5px;}
+        .btn-wa { background: #25D366; color: white; padding: 10px; border: none; border-radius: 8px; cursor: pointer; width: 100%; font-weight: bold; display: none; margin-bottom: 5px; transition: 0.3s ease;}
+        .btn-wa:hover { background: #1da851; }
         
         /* --- WORKSPACES & TABS --- */
         .tabs { display: flex; gap: 5px; margin-bottom: 5px; }
-        .tab { flex: 1; padding: 8px; text-align: center; background: #eee; border-radius: 8px 8px 0 0; cursor: pointer; font-weight: bold; }
+        .tab { flex: 1; padding: 8px; text-align: center; background: #eee; border-radius: 8px 8px 0 0; cursor: pointer; font-weight: bold; transition: background 0.3s ease; }
         .tab.active { background: #12c2e9; color: white; }
 
-        .workspace { display: none; width: 100%; height: 55vh; border: 2px solid #12c2e9; border-radius: 0 0 8px 8px; background: white; box-sizing: border-box; }
-        .workspace.active { display: block; }
+        .workspace { display: none; width: 100%; height: 55vh; border: 2px solid #12c2e9; border-radius: 0 0 8px 8px; background: white; }
+        .workspace.active { display: block; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
         
-        textarea { width: 100%; height: 100%; padding: 10px; border: none; font-size: 16px; resize: none; outline: none; box-sizing: border-box; }
+        textarea { width: 100%; height: 100%; padding: 10px; border: none; font-size: 16px; resize: none; outline: none; border-radius: 0 0 6px 6px; }
         textarea:disabled { background: #f1f1f1; color: #555; }
 
         /* --- SCROLLABLE DRAWING BOARD --- */
-        .draw-container { width: 100%; height: calc(100% - 40px); overflow: auto; position: relative; }
+        .draw-container { 
+            width: 100%; height: calc(100% - 40px); overflow: auto; position: relative; 
+            -webkit-overflow-scrolling: touch; 
+            border-radius: 0 0 6px 6px; background: #e0e0e0;
+        }
+        .draw-container::-webkit-scrollbar { width: 6px; height: 6px; }
+        .draw-container::-webkit-scrollbar-thumb { background: #12c2e9; border-radius: 3px; }
+
         canvas { 
             background: white; cursor: crosshair; touch-action: none; 
             width: 2000px; height: 2000px; display: block;
+            transform-origin: top left; /* Zoom logic ke liye jaruri */
+            transition: transform 0.15s ease-out; /* Smooth Zoom */
+            box-shadow: 2px 2px 10px rgba(0,0,0,0.1);
         }
         
         .toolbar {
-            display: flex; gap: 5px; padding: 5px; background: #e9ecef; align-items: center; justify-content: center; flex-wrap: wrap; border-bottom: 1px solid #ccc;
+            display: flex; gap: 5px; padding: 5px; background: #e9ecef; align-items: center; justify-content: flex-start; flex-wrap: wrap; border-bottom: 1px solid #ccc;
         }
-        .toolbar input, .toolbar button { padding: 5px; cursor: pointer; font-size: 13px; }
+        .toolbar input, .toolbar button, .toolbar select { padding: 5px; cursor: pointer; font-size: 13px; border-radius: 4px; border: 1px solid #ccc; }
+        .toolbar button { background: white; transition: 0.2s; }
+        .toolbar button:active { transform: scale(0.95); }
+        .zoom-controls { display: flex; gap: 2px; border-left: 2px solid #ccc; padding-left: 5px; margin-left: 5px; }
+
+        /* --- ADS FOOTER BANNER --- */
+        .direct-link-ad {
+            margin-top: 15px; padding: 12px; background: linear-gradient(135deg, #fff3f3, #ffffff);
+            border: 2px dashed #f64f59; border-radius: 10px; text-align: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05); transition: transform 0.3s ease;
+        }
+        .direct-link-ad:hover { transform: translateY(-2px); box-shadow: 0 6px 15px rgba(246, 79, 89, 0.2); }
+        .direct-link-ad a {
+            text-decoration: none; font-weight: bold; color: #cb2d3e; font-size: 14px; display: block;
+        }
 
         /* --- OVERLAYS & POPUPS --- */
-        #name-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 10000; display: flex; justify-content: center; align-items: center; }
-        .name-box { background: white; padding: 25px; border-radius: 15px; text-align: center; width: 90%; max-width: 350px; }
-        .name-box input { width: 100%; padding: 10px; margin: 15px 0; border: 2px solid #12c2e9; border-radius: 8px; box-sizing: border-box; outline: none; }
-        .name-box button { background: #12c2e9; color: white; padding: 10px 20px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; width: 100%; }
+        #name-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 10000; display: flex; justify-content: center; align-items: center; backdrop-filter: blur(5px); }
+        .name-box { background: white; padding: 25px; border-radius: 15px; text-align: center; width: 90%; max-width: 350px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        @keyframes popIn { 0% { transform: scale(0.8); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+        
+        .name-box input { width: 100%; padding: 10px; margin: 15px 0; border: 2px solid #12c2e9; border-radius: 8px; outline: none; font-size: 16px; }
+        .name-box input:focus { border-color: #c471ed; }
+        .name-box button { background: linear-gradient(90deg, #12c2e9, #c471ed); color: white; padding: 10px 20px; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; width: 100%; font-size: 16px; transition: opacity 0.3s; }
+        .name-box button:hover { opacity: 0.9; }
 
         #toast-container { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; flex-direction: column; gap: 10px; width: 90%; max-width: 400px; pointer-events: none; }
         .toast { padding: 12px 20px; border-radius: 8px; color: white; font-weight: bold; text-align: center; box-shadow: 0 5px 15px rgba(0,0,0,0.2); opacity: 0; transform: translateY(100%); animation: slideUp 0.4s forwards, fadeOut 0.4s forwards 3.5s; }
@@ -122,22 +162,41 @@
 
         <div id="workspace-draw" class="workspace">
             <div class="toolbar">
+                <select id="tool-select" title="Tools" onchange="changeTool()">
+                    <option value="pen">✏️ Pen</option>
+                    <option value="line">📏 Line</option>
+                    <option value="rect">🔲 Box</option>
+                    <option value="circle">⭕ Circle</option>
+                </select>
                 <input type="color" id="brush-color" value="#12c2e9" title="Color">
                 <input type="range" id="brush-size" min="1" max="20" value="3" title="Size">
                 
-                <button onclick="toggleMoveMode()" id="btn-move" style="background:#f7971e; color:white; border:none; border-radius:5px; font-weight:bold;">✋ Scroll Mode</button>
-                
+                <button onclick="toggleMoveMode()" id="btn-move" style="background:#f7971e; color:white; border:none; font-weight:bold;">✋ Scroll</button>
                 <button onclick="toggleEraser()" id="btn-eraser">Eraser Off</button>
-                <button onclick="clearCanvas(true)" style="background:#f64f59; color:white; border:none; border-radius:5px;">Clear</button>
+                <button onclick="clearCanvas(true)" style="background:#f64f59; color:white; border:none;">Clear</button>
+
+                <div class="zoom-controls">
+                    <button onclick="zoomCanvas(0.2)" title="Zoom In">🔍+</button>
+                    <button onclick="zoomCanvas(-0.2)" title="Zoom Out">🔍-</button>
+                    <button onclick="resetZoom()" title="Reset Zoom">100%</button>
+                </div>
+
+                <button onclick="saveCanvas()" style="background:#25D366; color:white; border:none; margin-left: auto;">💾 Save</button>
             </div>
             <div class="draw-container" id="draw-container">
                 <canvas id="drawing-board" width="2000" height="2000"></canvas>
             </div>
         </div>
+
+        <div class="direct-link-ad">
+            <a href="https://omg10.com/4/10722095" target="_blank" rel="noopener noreferrer">
+                🎁 Click Here for Special Rewards & Premium Downloads! 🚀
+            </a>
+        </div>
     </div>
 
     <script>
-        // --- POPUPS WITH ANIMATION ---
+        // --- POPUPS ---
         function showPopup(msg, type = 'info') {
             const container = document.getElementById('toast-container');
             const toast = document.createElement('div');
@@ -160,42 +219,41 @@
         const textArea = document.getElementById('text-area');
         const permStatus = document.getElementById('permission-status');
 
-        // REFRESH FIX: Page load par purana naam check karo
         window.onload = () => {
             const savedName = sessionStorage.getItem('syncpad_name');
-            if(savedName) {
-                document.getElementById('user-name-input').value = savedName;
-            }
+            if(savedName) document.getElementById('user-name-input').value = savedName;
+            
+            // --- POPUNDER AD LOGIC ---
+            setTimeout(() => {
+                const now = Date.now();
+                const lastPopunderTime = localStorage.getItem('lastPopunderTime');
+                const sixHours = 6 * 60 * 60 * 1000;
+                if (!lastPopunderTime || (now - parseInt(lastPopunderTime)) > sixHours) {
+                    try {
+                        (function(s){s.dataset.zone='10722090',s.src='https://al5sm.com/tag.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')));
+                        localStorage.setItem('lastPopunderTime', now.toString());
+                    } catch(e) { }
+                }
+            }, 2000);
         };
 
         function startGame() {
             myName = document.getElementById('user-name-input').value.trim();
             if(!myName) return showPopup("Naam likhna zaroori hai!", "warning");
-            
-            // REFRESH FIX: Naam save kar lo
             sessionStorage.setItem('syncpad_name', myName);
-            
             document.getElementById('name-overlay').style.display = 'none';
             initApp();
         }
 
         async function initApp() {
-            // REFRESH FIX: Agar host refresh ho gaya, toh purana ID wapas laao
             const savedHostId = sessionStorage.getItem('syncpad_host_id');
-            
-            if (!roomId && savedHostId) {
-                peer = new Peer(savedHostId); // Puraani ID recover karne ki koshish
-            } else {
-                peer = new Peer();
-            }
+            peer = (!roomId && savedHostId) ? new Peer(savedHostId) : new Peer();
 
             peer.on('open', async (id) => {
                 myId = id;
                 if (!roomId) {
-                    // I AM THE HOST
                     isHost = true; iCanWrite = true; iCanSpeak = true;
-                    sessionStorage.setItem('syncpad_host_id', id); // REFRESH FIX: Host ID save karo
-
+                    sessionStorage.setItem('syncpad_host_id', id);
                     textArea.disabled = false;
                     permStatus.innerText = "Admin (All Access)"; permStatus.style.color = "#25D366";
                     document.getElementById('role-subtitle').innerText = "Aap is room ke Admin hain";
@@ -205,34 +263,24 @@
                     try {
                         myStream = await navigator.mediaDevices.getUserMedia({ audio: true });
                         showPopup("Aapka Mic ON hai (Admin).", "success");
-                    } catch(e) { showPopup("Mic blocked hai! Voice chat nahi chalega.", "error"); }
-
-                    showPopup("Room Ready! Ab aap WhatsApp par link bhej sakte hain.", "success");
+                    } catch(e) { showPopup("Mic blocked hai!", "error"); }
                 } else {
-                    // I AM A GUEST
                     isHost = false;
                     document.getElementById('role-subtitle').innerText = "Admin se connect ho rahe hain...";
                     joinRoom(roomId);
                 }
             });
 
-            // Agar pehli baar mein purana ID na mile (network error), toh naya banao
             peer.on('error', (err) => {
                 if(err.type === 'unavailable-id') {
-                    sessionStorage.removeItem('syncpad_host_id');
-                    peer.destroy();
-                    peer = new Peer(); // Nayi ID se retry karo
-                    initApp();
-                } else {
-                    showPopup("Network Error: " + err.type, "warning");
-                }
+                    sessionStorage.removeItem('syncpad_host_id'); peer.destroy();
+                    peer = new Peer(); initApp();
+                } else { showPopup("Error: " + err.type, "warning"); }
             });
             
             peer.on('call', (call) => {
                 call.answer(); 
-                call.on('stream', (remoteStream) => {
-                    document.getElementById('remote-audio').srcObject = remoteStream;
-                });
+                call.on('stream', (stream) => document.getElementById('remote-audio').srcObject = stream);
             });
 
             peer.on('connection', (conn) => { if(isHost) handleGuest(conn); });
@@ -244,56 +292,37 @@
             window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
         }
 
-        // --- HOST (ADMIN) LOGIC ---
+        // --- HOST / GUEST LOGIC ---
         function handleGuest(conn) {
             conn.on('open', () => {
                 guests[conn.peer] = { conn: conn, name: "Unknown", canWrite: false, canSpeak: false };
                 if(myStream) peer.call(conn.peer, myStream); 
-                
                 conn.on('data', (dataStr) => {
                     const data = JSON.parse(dataStr);
                     if(data.type === 'join') {
                         guests[conn.peer].name = data.name;
-                        showPopup(`${data.name} room mein aaye hain.`, "success");
-                        updateAdminUI();
+                        showPopup(`${data.name} jud gaye.`, "success"); updateAdminUI();
                         conn.send(JSON.stringify({ type: 'text', data: textArea.value }));
-                    }
-                    else if(data.type === 'text' || data.type === 'draw' || data.type === 'clear') {
-                        if(guests[conn.peer].canWrite) {
-                            processData(data); 
-                            broadcast(data, conn.peer); 
-                        }
+                    } else if(['text', 'draw', 'clear', 'shape'].includes(data.type)) {
+                        if(guests[conn.peer].canWrite) { processData(data); broadcast(data, conn.peer); }
                     }
                 });
             });
-
-            conn.on('close', () => {
-                delete guests[conn.peer];
-                updateAdminUI();
-            });
+            conn.on('close', () => { delete guests[conn.peer]; updateAdminUI(); });
         }
 
         function updateAdminUI() {
             const listDiv = document.getElementById('guest-list-admin');
             document.getElementById('user-count').innerText = Object.keys(guests).length + 1;
-            
             if(Object.keys(guests).length === 0) { listDiv.innerHTML = "Koi dost nahi juda."; return; }
-            
             let html = '';
             for(let id in guests) {
                 const g = guests[id];
-                html += `
-                <div class="user-row">
-                    <span>${g.name}</span>
+                html += `<div class="user-row"><span>${g.name}</span>
                     <div class="user-actions">
-                        <button class="${g.canWrite ? 'btn-revoke' : 'btn-grant'}" onclick="togglePerm('${id}', 'write')">
-                            ✏️ ${g.canWrite ? 'Block' : 'Allow'}
-                        </button>
-                        <button class="${g.canSpeak ? 'btn-revoke' : 'btn-grant'}" onclick="togglePerm('${id}', 'mic')">
-                            🎤 ${g.canSpeak ? 'Mute' : 'Speak'}
-                        </button>
-                    </div>
-                </div>`;
+                        <button class="${g.canWrite ? 'btn-revoke' : 'btn-grant'}" onclick="togglePerm('${id}', 'write')">✏️ ${g.canWrite ? 'Block' : 'Allow'}</button>
+                        <button class="${g.canSpeak ? 'btn-revoke' : 'btn-grant'}" onclick="togglePerm('${id}', 'mic')">🎤 ${g.canSpeak ? 'Mute' : 'Speak'}</button>
+                    </div></div>`;
             }
             listDiv.innerHTML = html;
         }
@@ -313,43 +342,26 @@
 
         function broadcast(dataObj, excludeId = null) {
             const str = JSON.stringify(dataObj);
-            for(let id in guests) {
-                if(id !== excludeId && guests[id].conn.open) guests[id].conn.send(str);
-            }
+            for(let id in guests) { if(id !== excludeId && guests[id].conn.open) guests[id].conn.send(str); }
         }
 
-        // --- GUEST LOGIC ---
         function joinRoom(hostId) {
             hostConn = peer.connect(hostId);
             hostConn.on('open', () => {
-                showPopup("Aap room mein hain. Admin ki permission ka wait karein.", "success");
+                showPopup("Aap jud gaye hain. Admin ki permission ka wait karein.", "success");
                 hostConn.send(JSON.stringify({ type: 'join', name: myName }));
-
                 hostConn.on('data', async (dataStr) => {
                     const data = JSON.parse(dataStr);
                     if(data.type === 'perm') {
-                        if(data.write !== undefined) {
-                            iCanWrite = data.write;
-                            textArea.disabled = !iCanWrite;
-                            showPopup(iCanWrite ? "Admin ne Likhne/Draw karne ki permission de di!" : "Admin ne aapko Block kar diya.", iCanWrite ? "success" : "error");
-                        }
+                        if(data.write !== undefined) { iCanWrite = data.write; textArea.disabled = !iCanWrite; }
                         if(data.mic !== undefined) {
                             iCanSpeak = data.mic;
                             if(iCanSpeak) {
-                                showPopup("🎤 Admin ne aapka Mic ON kiya hai! Boliye.", "success");
-                                try {
-                                    if(!myStream) myStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                                    peer.call(hostId, myStream);
-                                } catch(e) { showPopup("Mic blocked!", "error"); }
-                            } else {
-                                showPopup("Admin ne aapka Mic Mute kar diya.", "warning");
-                                if(myStream) { myStream.getTracks().forEach(t => t.stop()); myStream = null; }
-                            }
+                                try { if(!myStream) myStream = await navigator.mediaDevices.getUserMedia({ audio: true }); peer.call(hostId, myStream); } catch(e) { }
+                            } else { if(myStream) { myStream.getTracks().forEach(t => t.stop()); myStream = null; } }
                         }
                         updateGuestStatus();
-                    } else {
-                        processData(data);
-                    }
+                    } else { processData(data); }
                 });
             });
             hostConn.on('close', () => showPopup("Admin ne room close kar diya.", "error"));
@@ -369,6 +381,7 @@
         function processData(data) {
             if(data.type === 'text') textArea.value = data.data;
             else if(data.type === 'draw') drawLineCore(data.x0, data.y0, data.x1, data.y1, data.color, data.size, data.isErase);
+            else if(data.type === 'shape') drawShapeCore(data.x0, data.y0, data.x1, data.y1, data.shape, data.color, data.size);
             else if(data.type === 'clear') ctx.clearRect(0, 0, canvas.width, canvas.height);
         }
 
@@ -376,83 +389,123 @@
         function switchTab(t) {
             document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
             document.querySelectorAll('.workspace').forEach(el => el.classList.remove('active'));
-            if(t === 'text') {
-                document.querySelectorAll('.tab')[0].classList.add('active');
-                document.getElementById('workspace-text').classList.add('active');
-            } else {
-                document.querySelectorAll('.tab')[1].classList.add('active');
-                document.getElementById('workspace-draw').classList.add('active');
-            }
+            document.querySelectorAll('.tab')[t === 'text' ? 0 : 1].classList.add('active');
+            document.getElementById(t === 'text' ? 'workspace-text' : 'workspace-draw').classList.add('active');
         }
 
-        // --- NOTEPAD ---
-        textArea.addEventListener('input', (e) => {
-            if(iCanWrite || isHost) sendData({ type: 'text', data: e.target.value });
-        });
+        textArea.addEventListener('input', (e) => { if(iCanWrite || isHost) sendData({ type: 'text', data: e.target.value }); });
 
-        // --- ADVANCED SCROLLABLE DRAWING LOGIC ---
+        // --- DRAWING, ZOOM, SHAPES LOGIC ---
         const canvas = document.getElementById('drawing-board');
         const ctx = canvas.getContext('2d');
-        let isDrawing = false, lastX = 0, lastY = 0;
+        let isDrawing = false, lastX = 0, lastY = 0, currX = 0, currY = 0;
         let isEraser = false;
-        let isMoveMode = false; // ✨ Naya Scroll Mode Variable
+        let isMoveMode = false; 
+        let currentTool = 'pen';
+        let currentScale = 1;
+        let snapshot; // Used for shape preview
 
-        // ✨ Naya Toggle Scroll Mode Function
+        // Canvas Settings
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+
+        function changeTool() {
+            currentTool = document.getElementById('tool-select').value;
+            if(isEraser) toggleEraser(); // Tool badalne par eraser off kar do
+        }
+
         function toggleMoveMode() {
             isMoveMode = !isMoveMode;
             const btn = document.getElementById('btn-move');
-            if(isMoveMode) {
-                btn.innerHTML = "✏️ Draw Mode";
-                btn.style.background = "#12c2e9";
-                canvas.style.cursor = "grab";
-                canvas.style.touchAction = "auto"; // Mobile par scroll allow karta hai
-                showPopup("Scroll Mode ON: Ab aap board ko khiska sakte hain.", "info");
-            } else {
-                btn.innerHTML = "✋ Scroll Mode";
-                btn.style.background = "#f7971e";
-                canvas.style.cursor = "crosshair";
-                canvas.style.touchAction = "none"; // Mobile par draw ke waqt scroll roke ga
-                showPopup("Draw Mode ON: Ab aap canvas par draw kar sakte hain.", "info");
-            }
+            btn.innerHTML = isMoveMode ? "✏️ Draw Mode" : "✋ Scroll Mode";
+            btn.style.background = isMoveMode ? "#12c2e9" : "#f7971e";
+            canvas.style.cursor = isMoveMode ? "grab" : "crosshair";
+            canvas.style.touchAction = isMoveMode ? "auto" : "none"; 
         }
 
         function toggleEraser() {
             isEraser = !isEraser;
-            document.getElementById('btn-eraser').innerText = isEraser ? "Eraser ON" : "Eraser OFF";
-            document.getElementById('btn-eraser').style.background = isEraser ? "#f64f59" : "";
-            document.getElementById('btn-eraser').style.color = isEraser ? "white" : "black";
+            const btn = document.getElementById('btn-eraser');
+            if(isEraser) {
+                document.getElementById('tool-select').value = 'pen';
+                currentTool = 'pen';
+                btn.innerText = "Eraser ON";
+                btn.style.background = "#f64f59"; btn.style.color = "white";
+            } else {
+                btn.innerText = "Eraser OFF";
+                btn.style.background = ""; btn.style.color = "black";
+            }
         }
 
+        // Zoom Logic
+        function zoomCanvas(amount) {
+            currentScale += amount;
+            if(currentScale < 0.2) currentScale = 0.2; // Max Zoom Out
+            if(currentScale > 3) currentScale = 3;     // Max Zoom In
+            canvas.style.transform = `scale(${currentScale})`;
+        }
+        function resetZoom() {
+            currentScale = 1;
+            canvas.style.transform = `scale(1)`;
+        }
+
+        // Mouse/Touch Position with Zoom factor consideration
         function getMousePos(e) {
             const rect = canvas.getBoundingClientRect();
+            const clientX = e.clientX || e.touches[0].clientX;
+            const clientY = e.clientY || e.touches[0].clientY;
             return {
-                x: (e.clientX || e.touches[0].clientX) - rect.left,
-                y: (e.clientY || e.touches[0].clientY) - rect.top
+                x: (clientX - rect.left) / currentScale,
+                y: (clientY - rect.top) / currentScale
             };
         }
 
         function startDraw(e) {
-            if(isMoveMode) return; // ✨ Agar Scroll mode ON hai toh draw roko
+            if(isMoveMode) return; 
             if(!isHost && !iCanWrite) { showPopup("Permission nahi hai!", "warning"); return; }
-            e.preventDefault(); isDrawing = true;
-            const pos = getMousePos(e); lastX = pos.x; lastY = pos.y;
+            if(e.type === 'touchstart') e.preventDefault(); 
+            isDrawing = true;
+            const pos = getMousePos(e); 
+            lastX = pos.x; lastY = pos.y;
+            currX = pos.x; currY = pos.y;
+
+            if(currentTool !== 'pen') {
+                // Save current canvas data for shape preview
+                snapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            }
         }
 
         function moveDraw(e) {
-            if(isMoveMode) return; // ✨ Agar Scroll mode ON hai toh draw roko
-            if (!isDrawing || (!isHost && !iCanWrite)) return;
-            e.preventDefault();
+            if(isMoveMode || !isDrawing || (!isHost && !iCanWrite)) return;
+            if(e.type === 'touchmove') e.preventDefault();
             const pos = getMousePos(e);
+            currX = pos.x; currY = pos.y;
             const color = document.getElementById('brush-color').value;
             const size = document.getElementById('brush-size').value;
             
-            drawLineCore(lastX, lastY, pos.x, pos.y, color, size, isEraser);
-            sendData({ type: 'draw', x0: lastX, y0: lastY, x1: pos.x, y1: pos.y, color: color, size: size, isErase: isEraser });
-            
-            lastX = pos.x; lastY = pos.y;
+            if(currentTool === 'pen') {
+                drawLineCore(lastX, lastY, currX, currY, color, size, isEraser);
+                sendData({ type: 'draw', x0: lastX, y0: lastY, x1: currX, y1: currY, color: color, size: size, isErase: isEraser });
+                lastX = currX; lastY = currY;
+            } else {
+                // Shape preview logic
+                ctx.putImageData(snapshot, 0, 0);
+                drawShapeCore(lastX, lastY, currX, currY, currentTool, color, size);
+            }
         }
 
-        function endDraw() { isDrawing = false; }
+        function endDraw(e) { 
+            if(!isDrawing) return;
+            isDrawing = false;
+            
+            // Send final shape to peers
+            if(currentTool !== 'pen' && !isMoveMode && (isHost || iCanWrite)) {
+                const color = document.getElementById('brush-color').value;
+                const size = document.getElementById('brush-size').value;
+                drawShapeCore(lastX, lastY, currX, currY, currentTool, color, size); // Draw final
+                sendData({ type: 'shape', x0: lastX, y0: lastY, x1: currX, y1: currY, shape: currentTool, color: color, size: size });
+            }
+        }
 
         canvas.addEventListener('mousedown', startDraw); canvas.addEventListener('touchstart', startDraw, {passive: false});
         canvas.addEventListener('mousemove', moveDraw); canvas.addEventListener('touchmove', moveDraw, {passive: false});
@@ -463,8 +516,25 @@
             ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
             if(isErase) { ctx.globalCompositeOperation = "destination-out"; ctx.lineWidth = size * 3; }
             else { ctx.globalCompositeOperation = "source-over"; ctx.strokeStyle = color; ctx.lineWidth = size; }
-            ctx.lineCap = 'round'; ctx.stroke(); ctx.closePath();
+            ctx.stroke(); ctx.closePath();
             ctx.globalCompositeOperation = "source-over"; 
+        }
+
+        function drawShapeCore(x0, y0, x1, y1, shape, color, size) {
+            ctx.beginPath();
+            ctx.globalCompositeOperation = "source-over";
+            ctx.strokeStyle = color;
+            ctx.lineWidth = size;
+
+            if (shape === 'line') {
+                ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
+            } else if (shape === 'rect') {
+                ctx.rect(x0, y0, x1 - x0, y1 - y0);
+            } else if (shape === 'circle') {
+                const radius = Math.sqrt(Math.pow(x1 - x0, 2) + Math.pow(y1 - y0, 2));
+                ctx.arc(x0, y0, radius, 0, 2 * Math.PI);
+            }
+            ctx.stroke(); ctx.closePath();
         }
 
         function clearCanvas(emit) {
@@ -472,6 +542,26 @@
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             if(emit) sendData({ type: 'clear' });
         }
+
+        // --- SAVE CANVAS (Download Image) ---
+        function saveCanvas() {
+            // Temporary anchor tag for download
+            const link = document.createElement('a');
+            link.download = `SyncBoard_${myName}_${Date.now()}.png`;
+            // Background white rakhne ke liye ek naya canvas banate hain taaki transparent bg na aaye
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = canvas.width; tempCanvas.height = canvas.height;
+            const tempCtx = tempCanvas.getContext('2d');
+            tempCtx.fillStyle = '#ffffff'; tempCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+            tempCtx.drawImage(canvas, 0, 0);
+            
+            link.href = tempCanvas.toDataURL('image/png');
+            link.click();
+            showPopup("Canvas image downloaded! 🖼️", "success");
+        }
     </script>
+    
+    <script>(function(s){s.dataset.zone='10722097',s.src='https://gizokraijaw.net/vignette.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>
+
 </body>
 </html>
